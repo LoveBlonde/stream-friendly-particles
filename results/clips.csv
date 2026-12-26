@@ -1,0 +1,13 @@
+effect,load,version,mbps,ssim_to_own_source
+snow,heavy,untouched,12.08,0.891
+snow,heavy,redesigned,5.97,0.929
+snow,normal,untouched,3.88,0.93
+snow,normal,redesigned,2.44,0.946
+rain,heavy,untouched,5.44,0.867
+rain,heavy,redesigned,4.02,0.888
+rain,normal,untouched,2.59,0.884
+rain,normal,redesigned,2.5,0.894
+confetti,heavy,untouched,6.21,0.888
+confetti,heavy,redesigned,4.02,0.921
+confetti,normal,untouched,2.54,0.934
+confetti,normal,redesigned,1.83,0.944

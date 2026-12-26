@@ -4,6 +4,7 @@
 
 Snow, rain and confetti make game streams blocky: thousands of tiny moving dots are close to the worst case for a video encoder.
 This project changes **how the game draws the effect** instead of changing the encoder, and cuts the stream's data by **up to 57% with H.264 and 65% with VP9** at the same encoder quality.
+[See the clips and their sizes side by side.](https://loveblonde.github.io/stream-friendly-particles/)
 
 ![Heavy effects in a 2.7 Mbit/s stream. Left: untouched. Right: redesigned.](docs/compare.jpg)
 
@@ -42,6 +43,9 @@ Mbit/s at fixed quality, 720p60, first second of three small 3D scenes made for 
 x264 `veryfast`, CRF 23. "Extra bitrate" is what the effect adds on top of the bare scene. VP9 (real-time preset) saves 40 to 68% on the heavy effects.
 All numbers: [results/bitrate.csv](results/bitrate.csv).
 
+The savings do not come from a worse encode. In the 4-second clips of the demo page (H.264, CRF 28), every redesigned clip is both smaller and closer to its own source frames (SSIM) than the untouched one: [results/clips.csv](results/clips.csv).
+There the heavy effects save 51% (snow), 35% (confetti) and 26% (rain). Normal rain is the weakest case, at 3%.
+
 ## Picture quality
 
 At the same 2.7 Mbit/s, the redesigned rain was preferred over the untouched effect in an informal blind test with one viewer. For snow the untouched look was preferred, and confetti was mixed.
@@ -66,6 +70,8 @@ cd scene && npm install && npx playwright install chromium
 for s in snow rain confetti; do node capture.js $s 0 60; done
 cd .. && python3 src/measure.py
 ```
+
+`src/clips.py` remakes the "same quality" clips. It needs 240 frames per scene (`node capture.js $s 0 240`).
 
 ## License
 
