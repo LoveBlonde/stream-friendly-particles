@@ -3,7 +3,7 @@
 [한국어](README.ko.md) · [Compare it yourself](https://loveblonde.github.io/stream-friendly-particles/)
 
 Snow, rain and confetti make game streams blocky: thousands of tiny moving dots are close to the worst case for a video encoder.
-This project changes **how the game draws the effect** instead of changing the encoder, and cuts the stream's data by **up to 57% with H.264 and 65% with VP9** at the same encoder quality.
+This project changes **how the game draws the effect** instead of changing the encoder, and cuts the data a video needs at the same encoder quality: **about 56% for snow, 40% for confetti and 17 to 27% for rain with H.264**, and as much or more with VP9.
 [See the clips and their sizes side by side.](https://loveblonde.github.io/stream-friendly-particles/)
 
 ![Heavy effects in a 2.7 Mbit/s stream. Left: untouched. Right: redesigned.](docs/compare.jpg)
