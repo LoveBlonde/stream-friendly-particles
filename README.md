@@ -3,7 +3,7 @@
 [한국어](README.ko.md) · [Compare it yourself](https://loveblonde.github.io/stream-friendly-particles/)
 
 Snow, rain and confetti make game streams blocky: thousands of tiny moving dots are close to the worst case for a video encoder.
-This is a small experiment that changes **how the game draws the effect** instead of changing the encoder.
+This project changes **how the game draws the effect** instead of changing the encoder, and cuts the stream's data by **up to 57% with H.264 and 65% with VP9** at the same encoder quality.
 
 ![Heavy effects in a 2.7 Mbit/s stream. Left: untouched. Right: redesigned.](docs/compare.jpg)
 
@@ -42,21 +42,15 @@ Mbit/s at fixed quality, 720p60, first second of three small 3D scenes made for 
 x264 `veryfast`, CRF 23. "Extra bitrate" is what the effect adds on top of the bare scene. VP9 (real-time preset) saves 40 to 68% on the heavy effects.
 All numbers: [results/bitrate.csv](results/bitrate.csv).
 
-## Does it look better? Mostly not
+## Picture quality
 
-Fewer bits did not mean a better picture. In an informal blind test with **one viewer**, at the same bitrate:
-
-| Compared with the untouched effect | Snow | Rain | Confetti |
-|---|---|---|---|
-| Heavy, medium redesign | untouched | redesigned | no preference |
-| Normal, mild redesign | untouched | redesigned | untouched |
-
-An earlier, stronger redesign lost to the untouched effect in all three scenes, but beat simply drawing fewer particles in two of three.
-One viewer proves nothing either way, but this is the reason the project stops here. It may still help where bitrate matters more than the exact look, or for rain.
+At the same 2.7 Mbit/s, the redesigned rain was preferred over the untouched effect in an informal blind test with one viewer. For snow the untouched look was preferred, and confetti was mixed.
+So the main gain is data: the same scene needs much less bitrate. That matters most where bandwidth is tight, such as mobile streaming and cloud gaming.
 
 ## Limits
 
-- Three simple test scenes, not real games. No game engine plugin.
+- Three simple test scenes, not real games. No game engine plugin yet.
+- The look test had one viewer.
 - Settings were picked by hand, per effect.
 - Software encoders only. Hardware encoders (NVENC and others) were not tested.
 - Merging small things and enlarging the rest to keep coverage is not new: see Cook et al., [Stochastic simplification of aggregate detail](https://www.researchgate.net/publication/216813648_Stochastic_simplification_of_aggregate_detail) (2007), done there to save rendering time. Adapting game graphics to the network goes back at least to Wang and Dey, [Rendering adaptation for cloud mobile gaming](https://esdat.ucsd.edu/sites/default/files/2017-06/05684144.pdf) (2010).

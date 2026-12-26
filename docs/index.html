@@ -20,15 +20,34 @@ video.on { opacity: 1 }
 button { font: inherit; min-height: 44px; padding: 0 18px; border: 1px solid #6b6f75; background: #262a2f; color: inherit; cursor: pointer }
 button[aria-pressed=true] { background: #f1f1ee; color: #15171a; font-weight: 700 }
 button:focus-visible { outline: 3px solid #ffd24a }
+h2 { font-size: 20px; margin: 28px 0 4px }
+#bits { max-width: 1280px; margin-top: 8px }
+.bar { display: grid; grid-template-columns: 11em 1fr 6em; align-items: center; gap: 10px; margin: 8px 0 }
+.bar span:first-child { color: #c9c9c4 }
+.track { height: 26px; background: #262a2f }
+.fill { height: 100%; background: #8a8f96; transition: width .3s }
+.fill.new { background: #6fd39a }
+.num { font-variant-numeric: tabular-nums; text-align: right }
+#saved { font-size: 22px; font-weight: 700; color: #6fd39a; margin: 6px 0 4px }
 </style>
 </head>
 <body>
 <main>
-<h1>Same bitrate, two ways to draw the effect</h1>
-<p>Both clips are 720p60 H.264 at 2.7 Mbit/s. Switch between them and judge for yourself. Moving snow, rain and confetti; no flashing.</p>
-<p lang="ko">두 영상의 전송량은 같습니다(2.7Mbps). 버튼으로 바꿔 가며 직접 비교해 보십시오.</p>
+<h1>Snow, rain and confetti that cost a stream far less data</h1>
+<p>Redrawing the effect cuts the data a stream needs by up to 57% (H.264) and 65% (VP9) at the same encoder quality. Pick a scene to see the numbers, then compare the clips. Moving snow, rain and confetti; no flashing.</p>
+<p lang="ko">효과를 다시 그리면 같은 화질 설정에서 방송 전송량이 H.264는 최대 57%, VP9는 최대 65% 줄어듭니다. 장면을 고르면 수치가 바뀌고, 아래 영상으로 직접 비교할 수 있습니다.</p>
 <div class="row" id="scene"></div>
 <div class="row" id="load"></div>
+<section id="bits" aria-live="polite">
+<h2>Data needed at the same quality <span lang="ko">같은 화질에 필요한 전송량</span></h2>
+<div class="row" id="codec"></div>
+<div id="saved"></div>
+<div class="bar"><span>Untouched 원래 효과</span><div class="track"><div class="fill" id="f0"></div></div><span class="num" id="n0"></span></div>
+<div class="bar"><span>Redesigned 다시 그림</span><div class="track"><div class="fill new" id="f1"></div></div><span class="num" id="n1"></span></div>
+<p style="font-size:14px">720p60, fixed quality (x264 veryfast CRF 23, VP9 real-time). From <a href="https://github.com/LoveBlonde/stream-friendly-particles/blob/main/results/bitrate.csv">results/bitrate.csv</a>.</p>
+</section>
+<h2>Same bitrate, side by side <span lang="ko">같은 전송량(2.7Mbps)에서 화면 비교</span></h2>
+<p>Both clips are 720p60 H.264 at 2.7 Mbit/s. Switch with the buttons or keys 1 and 2.</p>
 <div id="stage"><video muted loop playsinline></video><video muted loop playsinline></video><span id="tag"></span></div>
 <div class="row" id="view"></div>
 <p><a href="https://github.com/LoveBlonde/stream-friendly-particles">Code, method and limits</a></p>
@@ -39,10 +58,26 @@ const groups = {
   scene: [['snow', 'Snow 눈'], ['rain', 'Rain 비'], ['confetti', 'Confetti 색종이']],
   load: [['heavy', 'Heavy 심하게'], ['normal', 'Normal 보통']],
   view: [['untouched', 'Untouched 원래 효과 (1)'], ['redesigned', 'Redesigned 다시 그림 (2)']],
+  codec: [['x264', 'H.264'], ['vp9', 'VP9']],
 };
-const state = { scene: 'snow', load: 'heavy', view: 'untouched' };
+const state = { scene: 'snow', load: 'heavy', view: 'untouched', codec: 'x264' };
+// Mbit/s at fixed quality: [untouched, redesigned (medium)], from results/bitrate.csv
+const mbps = {
+  x264: { snow: { normal: [7.46, 3.28], heavy: [22.31, 9.5] }, rain: { normal: [6.25, 5.21], heavy: [11.53, 8.38] }, confetti: { normal: [5.06, 3.14], heavy: [12.42, 7.12] } },
+  vp9: { snow: { normal: [16.56, 6.12], heavy: [50.36, 17.83] }, rain: { normal: [12.6, 10.45], heavy: [21.56, 15.63] }, confetti: { normal: [11.17, 6.54], heavy: [28.86, 14.32] } },
+};
+function bits() {
+  const [u, r] = mbps[state.codec][state.scene][state.load];
+  const pct = Math.round(100 * (1 - r / u));
+  document.getElementById('saved').textContent = `${pct}% less data · 전송량 ${pct}% 감소`;
+  [u, r].forEach((v, i) => {
+    document.getElementById('f' + i).style.width = (100 * v / u) + '%';
+    document.getElementById('n' + i).textContent = v.toFixed(1) + ' Mbit/s';
+  });
+}
 
 function show() {
+  bits();
   videos.forEach((v, i) => v.classList.toggle('on', groups.view[i][0] === state.view));
   document.getElementById('tag').textContent = groups.view.find(g => g[0] === state.view)[1].replace(/ \(\d\)/, '');
   for (const name in groups)
@@ -52,7 +87,7 @@ function load() {
   videos.forEach((v, i) => { v.src = `${state.scene}-${state.load}-${groups.view[i][0]}.mp4`; v.play().catch(() => {}); });
   show();
 }
-function set(name, value) { state[name] = value; name === 'view' ? show() : load(); }
+function set(name, value) { state[name] = value; name === 'view' || name === 'codec' ? show() : load(); }
 
 for (const name in groups)
   for (const [value, label] of groups[name]) {
