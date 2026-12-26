@@ -1,0 +1,276 @@
+<!doctype html>
+<body style="margin: 0">
+  <script type="importmap">
+    { "imports": { "three": "/node_modules/three/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as T from "three";
+    const W = 1280,
+      H = 720,
+      q = new URLSearchParams(location.search),
+      K = q.get("s");
+    let sd = 7;
+    const R = () => {
+      sd = (sd * 16807) % 2147483647;
+      return sd / 2147483647;
+    };
+    const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    r.setSize(W, H);
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = T.PCFShadowMap;
+    r.toneMapping = T.ACESFilmicToneMapping;
+    document.body.append(r.domElement);
+    const S = new T.Scene(),
+      C = new T.PerspectiveCamera(60, W / H, 0.3, 150);
+    function tex(base, vr, n = 256, rep = 1, f) {
+      const c = document.createElement("canvas");
+      c.width = c.height = n;
+      const g = c.getContext("2d");
+      g.fillStyle = base;
+      g.fillRect(0, 0, n, n);
+      if (f) f(g, n);
+      const d = g.getImageData(0, 0, n, n);
+      let lo = [];
+      for (let o = 0; o < 4; o++) {
+        const m = 8 << o;
+        lo.push([m, Array.from({ length: m * m }, R)]);
+      }
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          let v = 0;
+          for (const [m, a] of lo) {
+            const u = (x / n) * m,
+              w = (y / n) * m,
+              i = u | 0,
+              j = w | 0,
+              s = u - i,
+              t = w - j,
+              G = (p, q) => a[(q % m) * m + (p % m)];
+            v +=
+              (G(i, j) * (1 - s) * (1 - t) +
+                G(i + 1, j) * s * (1 - t) +
+                G(i, j + 1) * (1 - s) * t +
+                G(i + 1, j + 1) * s * t -
+                0.5) *
+              0.5;
+          }
+          v = (v + (R() - 0.5) * 0.5) * vr;
+          const k = (y * n + x) * 4;
+          for (let e = 0; e < 3; e++) d.data[k + e] += v;
+        }
+      g.putImageData(d, 0, 0);
+      const t = new T.CanvasTexture(c);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(rep, rep);
+      t.colorSpace = T.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    }
+    const M = (o) => new T.MeshStandardMaterial({ roughness: 0.9, ...o });
+    const add = (g, m, x, y, z, ry = 0) => {
+      const o = new T.Mesh(g, m);
+      o.position.set(x, y, z);
+      o.rotation.y = ry;
+      o.castShadow = o.receiveShadow = true;
+      S.add(o);
+      return o;
+    };
+    function sky(a, b) {
+      const c = document.createElement("canvas");
+      c.width = 4;
+      c.height = 256;
+      const g = c.getContext("2d"),
+        l = g.createLinearGradient(0, 0, 0, 256);
+      l.addColorStop(0, a);
+      l.addColorStop(1, b);
+      g.fillStyle = l;
+      g.fillRect(0, 0, 4, 256);
+      const t = new T.CanvasTexture(c);
+      t.colorSpace = T.SRGBColorSpace;
+      S.background = t;
+    }
+    function sun(c, i, x, y, z) {
+      const l = new T.DirectionalLight(c, i);
+      l.position.set(x, y, z);
+      l.castShadow = true;
+      l.shadow.mapSize.set(2048, 2048);
+      const s = l.shadow.camera;
+      s.left = s.bottom = -45;
+      s.right = s.top = 45;
+      s.far = 150;
+      S.add(l);
+    }
+    function tree(x, z, k, mt, ml) {
+      add(new T.CylinderGeometry(0.18 * k, 0.3 * k, 2 * k, 8), mt, x, k, z);
+      for (let i = 0; i < 4; i++)
+        add(new T.ConeGeometry((1.7 - 0.35 * i) * k, 1.7 * k, 11), ml, x, (2 + i * 1.05) * k, z, R() * 6);
+    }
+    let cam;
+    if (K == "snow") {
+      sky("#0a1230", "#33456e");
+      S.fog = new T.Fog("#2a3a60", 25, 110);
+      sun("#8fa8e0", 1.6, -20, 30, 10);
+      S.add(new T.HemisphereLight("#6f86c0", "#30364a", 1.1));
+      add(new T.PlaneGeometry(240, 240).rotateX(-Math.PI / 2), M({ map: tex("#cfd8ea", 40, 256, 40) }), 0, 0, 0);
+      const wood = tex("#7a4f34", 50, 256, 2, (g, n) => {
+          g.fillStyle = "#5b3824";
+          for (let i = 0; i < n; i += 32) g.fillRect(0, i, n, 4);
+        }),
+        wm = M({ map: wood }),
+        rm = M({ map: tex("#e4ebf7", 25, 128, 2) }),
+        wn = new T.MeshBasicMaterial({ color: "#ffc864" });
+      for (let i = 0; i < 12; i++) {
+        const s = i % 2 ? 1 : -1,
+          x = s * (7 + R() * 3),
+          z = -6 - i * 5.5,
+          w = 4 + R() * 2,
+          h = 2.6 + R() * 1.5;
+        add(new T.BoxGeometry(w, h, 4), wm, x, h / 2, z);
+        const f = add(new T.ConeGeometry(w * 0.86, 2.2, 4), rm, x, h + 1.1, z, Math.PI / 4);
+        for (let k = 0; k < 2; k++) {
+          add(new T.PlaneGeometry(0.7, 0.8), wn, x - s * (w / 2 + 0.02), 1.4, z - 1 + k * 2, (-s * Math.PI) / 2);
+          add(new T.PlaneGeometry(0.7, 0.8), wn, x - 1 + k * 2, 1.4, z + 2.03);
+        }
+        if (i % 3 == 0) {
+          const l = new T.PointLight("#ffb050", 30, 14);
+          l.position.set(x - s * 4, 2.4, z + 2);
+          S.add(l);
+        }
+      }
+      const mt = M({ map: tex("#4a3626", 40) }),
+        ml = M({ map: tex("#5f7d74", 70, 128, 3) });
+      for (let i = 0; i < 60; i++) tree((R() < 0.5 ? -1 : 1) * (14 + R() * 28), 5 - R() * 90, 0.8 + R() * 1.1, mt, ml);
+      cam = (t) => {
+        C.position.set(Math.sin(t * 0.5) * 1.2, 2.4, 6 - t * 2.2);
+        C.lookAt(Math.sin(t * 0.35) * 3, 2.3, -14 - t * 2.2);
+      };
+    }
+    if (K == "rain") {
+      sky("#59646d", "#a3adb0");
+      S.fog = new T.Fog("#8d999c", 15, 85);
+      sun("#dfe6e8", 1.5, 15, 30, 20);
+      S.add(new T.HemisphereLight("#c0ccd2", "#3c4430", 1.5));
+      add(new T.PlaneGeometry(240, 240).rotateX(-Math.PI / 2), M({ map: tex("#54633a", 70, 256, 50) }), 0, 0, 0);
+      add(
+        new T.PlaneGeometry(5, 200).rotateX(-Math.PI / 2),
+        M({ map: tex("#6d5a44", 60, 256, 1), roughness: 0.4 }),
+        0,
+        0.02,
+        -60,
+      );
+      const mt = M({ map: tex("#4b3a2a", 60) }),
+        ml = M({ map: tex("#3f6034", 90, 128, 3) }),
+        st = M({ map: tex("#7c807a", 60) });
+      for (let i = 0; i < 110; i++) tree((R() < 0.5 ? -1 : 1) * (4.5 + R() * 30), 4 - R() * 100, 0.9 + R() * 1.3, mt, ml);
+      for (let i = 0; i < 40; i++)
+        add(new T.DodecahedronGeometry(0.3 + R() * 0.8), st, (R() < 0.5 ? -1 : 1) * (3 + R() * 10), 0.2, 3 - R() * 60, R() * 6);
+      const gg = new T.ConeGeometry(0.05, 0.7, 3),
+        gm = M({ color: "#6b8246" }),
+        I = new T.InstancedMesh(gg, gm, 9000),
+        m = new T.Object3D();
+      for (let i = 0; i < 9000; i++) {
+        m.position.set((R() < 0.5 ? -1 : 1) * (2.6 + R() * 14), 0.3, 5 - R() * 50);
+        m.rotation.set((R() - 0.5) * 0.6, R() * 6, (R() - 0.5) * 0.6);
+        m.scale.setScalar(0.6 + R());
+        m.updateMatrix();
+        I.setMatrixAt(i, m.matrix);
+      }
+      S.add(I);
+      cam = (t) => {
+        C.position.set(Math.sin(t * 0.6) * 0.8, 2.1, 5 - t * 2.5);
+        C.lookAt(Math.sin(t * 0.4) * 2, 2.2, -15 - t * 2.5);
+      };
+    }
+    if (K == "confetti") {
+      sky("#1c1030", "#5a2c6a");
+      S.add(new T.HemisphereLight("#c0a0ff", "#402040", 1.3));
+      sun("#ffe0c0", 2, 10, 30, 25);
+      add(new T.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), M({ map: tex("#5a4a6a", 40, 256, 30), roughness: 0.5 }), 0, 0, 0);
+      add(new T.CylinderGeometry(9, 9.5, 1, 40), M({ map: tex("#b03a58", 30, 256, 4) }), 0, 0.5, -14);
+      const cs = ["#ff5a7a", "#ffd24a", "#4ad2ff", "#7aff8a", "#b07aff"];
+      for (let i = 0; i < 9; i++) {
+        const a = -1.2 + i * 0.3;
+        add(
+          new T.BoxGeometry(1.2, 9 + R() * 4, 1.2),
+          M({ map: tex(cs[i % 5], 50, 128, 2) }),
+          Math.sin(a) * 13,
+          5,
+          -14 - Math.cos(a) * 9,
+        );
+      }
+      add(
+        new T.BoxGeometry(16, 6, 0.4),
+        new T.MeshBasicMaterial({
+          map: tex("#30205a", 20, 512, 1, (g, n) => {
+            g.fillStyle = "#ffe25a";
+            g.font = "bold 120px sans-serif";
+            g.textAlign = "center";
+            g.fillText("WINNER", n / 2, n / 2 + 40);
+          }),
+        }),
+        0,
+        6.5,
+        -21,
+      );
+      const sk = ["#e8b48c", "#c88a60", "#8a5a3c"];
+      for (let i = 0; i < 150; i++) {
+        const x = (R() - 0.5) * 34,
+          z = -6 + R() * 11 - 2,
+          h = 0.9 + R() * 0.3;
+        if (Math.abs(x) < 2.2 && z > -1) continue;
+        add(new T.CapsuleGeometry(0.32, h, 3, 8), M({ color: cs[(R() * 5) | 0] }), x, h / 2 + 0.3, z);
+        add(new T.SphereGeometry(0.26, 10, 8), M({ color: sk[(R() * 3) | 0] }), x, h + 0.85, z);
+      }
+      for (let i = 0; i < 3; i++) {
+        add(new T.CapsuleGeometry(0.5, 1.4, 4, 12), M({ color: cs[i] }), -3 + i * 3, 2.2, -13);
+        add(new T.SphereGeometry(0.42, 14, 12), M({ color: sk[i] }), -3 + i * 3, 3.7, -13);
+      }
+      cam = (t) => {
+        C.position.set(Math.sin(t * 0.35) * 3, 3.3, 6 - t * 0.5);
+        C.lookAt(0, 3.6, -14);
+      };
+    }
+    const rt = new T.WebGLRenderTarget(W, H, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    const dm = new T.ShaderMaterial({
+      vertexShader:
+        "varying float z;void main(){vec4 p=modelViewMatrix*vec4(position,1.);\n#ifdef USE_INSTANCING\np=modelViewMatrix*instanceMatrix*vec4(position,1.);\n#endif\nz=-p.z;gl_Position=projectionMatrix*p;}",
+      fragmentShader: "varying float z;void main(){gl_FragColor=vec4(z,0.,0.,1.);}",
+      side: T.DoubleSide,
+    });
+    window.frame = async (i) => {
+      const t = i / 60;
+      cam(t);
+      C.updateMatrixWorld();
+      S.overrideMaterial = null;
+      r.setRenderTarget(null);
+      r.render(S, C);
+      const url = r.domElement.toDataURL("image/jpeg", 0.97);
+      const bgk = S.background,
+        fg = S.fog;
+      S.background = new T.Color(0);
+      S.fog = null;
+      S.overrideMaterial = dm;
+      r.setRenderTarget(rt);
+      r.setClearColor(0, 1);
+      r.render(S, C);
+      const w = W / 2,
+        h = H / 2;
+      const b = new Float32Array(W * H * 4);
+      r.readRenderTargetPixels(rt, 0, 0, W, H, b);
+      r.setRenderTarget(null);
+      S.background = bgk;
+      S.fog = fg;
+      S.overrideMaterial = null;
+      const o = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const v = b[((H - 1 - y * 2) * W + x * 2) * 4];
+          o[y * w + x] = v <= 0.01 ? 255 : Math.min(254, v * 4);
+        }
+      let s = "";
+      for (let k = 0; k < o.length; k += 8192) s += String.fromCharCode(...o.subarray(k, k + 8192));
+      return { url, depth: btoa(s), m: C.matrixWorldInverse.elements.slice() };
+    };
+    window.ready = 1;
+  </script>
+</body>

@@ -1,0 +1,5 @@
+scene/frames/
+scene/node_modules/
+scene/package-lock.json
+*.so
+__pycache__/

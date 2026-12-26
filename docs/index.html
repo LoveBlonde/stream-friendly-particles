@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stream-friendly particles: compare</title>
+<style>
+:root { color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: #15171a; color: #f1f1ee; font: 16px/1.55 system-ui, "Malgun Gothic", sans-serif }
+main { max-width: 1312px; margin: auto; padding: 20px 16px 48px }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px }
+p { margin: 0 0 12px; max-width: 75ch; color: #c9c9c4 }
+a { color: #8fc1ff }
+#stage { position: relative; aspect-ratio: 16/9; max-width: 1280px; background: #000 }
+video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+video.on { opacity: 1 }
+#tag { position: absolute; left: 12px; top: 12px; background: #000b; padding: 4px 12px; font-weight: 700 }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+button { font: inherit; min-height: 44px; padding: 0 18px; border: 1px solid #6b6f75; background: #262a2f; color: inherit; cursor: pointer }
+button[aria-pressed=true] { background: #f1f1ee; color: #15171a; font-weight: 700 }
+button:focus-visible { outline: 3px solid #ffd24a }
+</style>
+</head>
+<body>
+<main>
+<h1>Same bitrate, two ways to draw the effect</h1>
+<p>Both clips are 720p60 H.264 at 2.7 Mbit/s. Switch between them and judge for yourself. Moving snow, rain and confetti; no flashing.</p>
+<p lang="ko">두 영상의 전송량은 같습니다(2.7Mbps). 버튼으로 바꿔 가며 직접 비교해 보십시오.</p>
+<div class="row" id="scene"></div>
+<div class="row" id="load"></div>
+<div id="stage"><video muted loop playsinline></video><video muted loop playsinline></video><span id="tag"></span></div>
+<div class="row" id="view"></div>
+<p><a href="https://github.com/LoveBlonde/stream-friendly-particles">Code, method and limits</a></p>
+</main>
+<script>
+const videos = [...document.querySelectorAll('video')];
+const groups = {
+  scene: [['snow', 'Snow 눈'], ['rain', 'Rain 비'], ['confetti', 'Confetti 색종이']],
+  load: [['heavy', 'Heavy 심하게'], ['normal', 'Normal 보통']],
+  view: [['untouched', 'Untouched 원래 효과 (1)'], ['redesigned', 'Redesigned 다시 그림 (2)']],
+};
+const state = { scene: 'snow', load: 'heavy', view: 'untouched' };
+
+function show() {
+  videos.forEach((v, i) => v.classList.toggle('on', groups.view[i][0] === state.view));
+  document.getElementById('tag').textContent = groups.view.find(g => g[0] === state.view)[1].replace(/ \(\d\)/, '');
+  for (const name in groups)
+    for (const b of document.getElementById(name).children) b.setAttribute('aria-pressed', b.dataset.value === state[name]);
+}
+function load() {
+  videos.forEach((v, i) => { v.src = `${state.scene}-${state.load}-${groups.view[i][0]}.mp4`; v.play().catch(() => {}); });
+  show();
+}
+function set(name, value) { state[name] = value; name === 'view' ? show() : load(); }
+
+for (const name in groups)
+  for (const [value, label] of groups[name]) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.value = value;
+    b.onclick = () => set(name, value);
+    document.getElementById(name).append(b);
+  }
+onkeydown = e => { const g = groups.view[e.key - 1]; if (g) set('view', g[0]); };
+// keep the two clips on the same frame
+setInterval(() => {
+  const d = Math.abs(videos[0].currentTime - videos[1].currentTime);
+  if (d > .06 && d < 3.8) videos[1].currentTime = videos[0].currentTime;
+}, 700);
+load();
+</script>
+</body>
+</html>
